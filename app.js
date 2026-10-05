@@ -20,7 +20,8 @@
         formulaSodium: byId('formula-sodium'), formulaPotassium: byId('formula-potassium'), extraSalt: byId('extra-salt'),
         flushWater: byId('flush-water'), enteralWater: byId('enteral-water'), ivWater: byId('iv-water'),
         ivSodium: byId('iv-sodium'), ivPotassium: byId('iv-potassium'), otherSodium: byId('other-sodium'),
-        otherPotassium: byId('other-potassium'), urineVolume: byId('urine-volume'), urineSodium: byId('urine-sodium'),
+        otherPotassium: byId('other-potassium'), urineMeasuredMl: byId('urine-measured-ml'),
+        urineMeasuredHours: byId('urine-measured-hours'), urineRateNote: byId('urine-rate-note'), urineSodium: byId('urine-sodium'),
         urinePotassium: byId('urine-potassium'), urineSampleLocal: byId('urine-sample-local'),
         otherOutput: byId('other-output'), otherNaLoss: byId('other-na-loss'),
         otherKLoss: byId('other-k-loss'), otherLossKnown: byId('other-loss-electrolytes-known'),
@@ -32,6 +33,8 @@
         predictedRange: byId('predicted-range'), deltaNa: byId('delta-na'), completeness: byId('data-completeness'),
         messages: byId('prediction-messages'), correctedNa: byId('corrected-na-reference'), tbw: byId('tbw-result'),
         netCation: byId('net-cation-result'), netWater: byId('net-water-result'), assumptions: byId('assumption-list'),
+        urineAlert: byId('urine-alert'), urineTable: byId('urine-sensitivity-table'),
+        urineTableBody: byId('urine-sensitivity-body'),
         calculationTime: byId('calculation-time'), printButton: byId('print-button')
     };
 
@@ -69,7 +72,8 @@
             enteralWaterMl: numberOrNull(elements.enteralWater), ivWaterMl: numberOrNull(elements.ivWater),
             ivSodiumMeq: numberOrNull(elements.ivSodium), ivPotassiumMeq: numberOrNull(elements.ivPotassium),
             otherSodiumMeq: numberOrNull(elements.otherSodium), otherPotassiumMeq: numberOrNull(elements.otherPotassium),
-            urineVolumeMl: numberOrNull(elements.urineVolume), urineSodium: numberOrNull(elements.urineSodium),
+            urineMeasuredMl: numberOrNull(elements.urineMeasuredMl),
+            urineMeasuredHours: numberOrNull(elements.urineMeasuredHours), urineSodium: numberOrNull(elements.urineSodium),
             urinePotassium: numberOrNull(elements.urinePotassium), urineSampleLocal: elements.urineSampleLocal.value,
             otherOutputMl: numberOrNull(elements.otherOutput),
             otherNaLossMeq: numberOrNull(elements.otherNaLoss), otherKLossMeq: numberOrNull(elements.otherKLoss),
@@ -110,6 +114,66 @@
         }
     }
 
+    function renderUrineRate(input) {
+        const measured = input.urineMeasuredMl;
+        const hours = input.urineMeasuredHours;
+        if (Number.isFinite(measured) && Number.isFinite(hours) && hours > 0 && measured >= 0) {
+            const rate = measured / hours;
+            elements.urineRateNote.textContent = `目前尿速 ${format(rate, 0)} mL/h；外推 24 小時 ${format(rate * 24, 0)} mL。`;
+        } else {
+            elements.urineRateNote.textContent = '輸入尿量後顯示目前尿速與外推 24 小時尿量。';
+        }
+    }
+
+    const signed = (value, digits = 1) => `${value >= 0 ? '+' : ''}${format(value, digits)}`;
+
+    function renderUrineSensitivity(sensitivity) {
+        elements.urineTableBody.replaceChildren();
+        if (!sensitivity) {
+            elements.urineAlert.textContent = '完成必要資料後顯示警戒尿速。';
+            elements.urineAlert.className = 'urine-alert';
+            elements.urineTable.hidden = true;
+            return;
+        }
+        const [six, eight] = sensitivity.thresholds;
+        const current = sensitivity.currentRateMlH;
+        let text;
+        let level = 'info';
+        if (!sensitivity.naRisesWithUrine) {
+            text = `最近尿液 Na＋K ${format(sensitivity.urineCationMmolL, 0)} mmol/L 偏高，尿量增加反而使血鈉下降；尿量減少或尿液轉稀時需重新評估。`;
+        } else if (eight.rateMlH === null) {
+            text = '在合理尿量範圍內，尿量增加不會使 24 小時血鈉上升超過 8 mmol/L。';
+        } else {
+            const parts = [];
+            if (six.rateMlH !== null) parts.push(`≥ ${format(six.rateMlH, 0)} mL/h（${format(six.volume24Ml, 0)} mL/24 h）時預估上升超過 6`);
+            parts.push(`≥ ${format(eight.rateMlH, 0)} mL/h（${format(eight.volume24Ml, 0)} mL/24 h）時預估上升超過 8 mmol/L`);
+            text = `警戒尿速：尿量持續 ${parts.join('；')}。目前 ${format(current, 0)} mL/h。`;
+            if (current >= eight.rateMlH) level = 'danger';
+            else if (six.rateMlH !== null && current >= six.rateMlH) level = 'caution';
+        }
+        elements.urineAlert.textContent = text;
+        elements.urineAlert.className = `urine-alert ${level}`;
+        sensitivity.rows.forEach((row) => {
+            const tr = document.createElement('tr');
+            if (row.multiplier === 1) tr.className = 'current-row';
+            const cells = [
+                `${format(row.rateMlH, 0)} mL/h${row.multiplier === 1 ? '（目前）' : ''}`,
+                `${format(row.volume24Ml, 0)} mL`,
+                row.predictedNa === null ? '—' : format(row.predictedNa, 1),
+                row.deltaNa === null ? '—' : signed(row.deltaNa)
+            ];
+            cells.forEach((value) => {
+                const td = document.createElement('td');
+                td.textContent = value;
+                tr.append(td);
+            });
+            if (row.deltaNa !== null && row.deltaNa > 8) tr.classList.add('danger-row');
+            else if (row.deltaNa !== null && row.deltaNa > 6) tr.classList.add('caution-row');
+            elements.urineTableBody.append(tr);
+        });
+        elements.urineTable.hidden = false;
+    }
+
     function renderPrediction(result) {
         elements.completeness.className = `completeness ${result.completeness}`;
         const completenessText = { high: '高', medium: '中', low: '低' }[result.completeness];
@@ -131,6 +195,8 @@
             elements.netCation.textContent = `${result.netCationMeq >= 0 ? '+' : ''}${format(result.netCationMeq, 1)} mEq`;
             elements.netWater.textContent = `${result.netWaterL >= 0 ? '+' : ''}${format(result.netWaterL, 2)} L`;
         }
+
+        renderUrineSensitivity(result.urineSensitivity);
 
         if (result.correctedNaRange) {
             elements.correctedNa.hidden = false;
@@ -155,6 +221,7 @@
             const input = readForm();
             const result = model.predictPlasmaSodium(input);
             renderIntake(result, input.extraSaltGrams);
+            renderUrineRate(input);
             renderPrediction(result);
         } catch (error) {
             elements.messages.replaceChildren();

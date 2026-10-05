@@ -15,7 +15,9 @@ test('page exposes the required four-part clinical workflow', () => {
         'id="result-section"',
         'id="baseline-na"',
         'id="formula-free-water"',
-        'id="urine-volume"',
+        'id="urine-measured-ml"',
+        'id="urine-measured-hours"',
+        'id="urine-sensitivity-table"',
         'id="urine-sodium"',
         'id="urine-potassium"',
         'id="urine-sample-local"',
@@ -29,7 +31,8 @@ test('page exposes the required four-part clinical workflow', () => {
     for (const marker of markers) {
         assert.ok(html.includes(marker), `missing ${marker}`);
     }
-    assert.match(html, /預估未來 24 小時尿量/);
+    assert.match(html, /最近實測尿量/);
+    assert.doesNotMatch(html, /預估未來 24 小時尿量/);
     assert.match(html, /最近一次尿鈉/);
     assert.match(html, /最近一次尿鉀/);
     assert.match(html, /代理未來 24 小時的平均尿液組成/);

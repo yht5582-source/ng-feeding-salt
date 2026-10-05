@@ -297,3 +297,57 @@ test('inconsistent water assumptions are blocked or warned explicitly', () => {
     assert.equal(reversedBounds.predictedNa, null);
     assert.ok(excessFormulaWater.warnings.some((message) => message.includes('大於配方總體積')));
 });
+
+const measuredInput = (patch = {}) => completeInput({
+    urineVolumeMl: undefined,
+    urineMeasuredMl: 400,
+    urineMeasuredHours: 8,
+    ...patch
+});
+
+test('measured urine over a collection window extrapolates to the same 24-hour volume', () => {
+    const fromRate = model.predictPlasmaSodium(measuredInput());
+    const fromVolume = model.predictPlasmaSodium(completeInput({ urineVolumeMl: 1200 }));
+
+    assert.deepEqual(fromRate.blockers, []);
+    assert.equal(round(fromRate.predictedNa, 6), round(fromVolume.predictedNa, 6));
+    assert.equal(fromRate.urineVolumeMl, 1200);
+    assert.equal(fromRate.urineSensitivity.currentRateMlH, 50);
+});
+
+test('missing collection hours or zero measured urine blocks prediction', () => {
+    assert.ok(model.predictPlasmaSodium(measuredInput({ urineMeasuredHours: null })).blockers.includes('請輸入尿量收集時數'));
+    const zero = model.predictPlasmaSodium(measuredInput({ urineMeasuredMl: 0 }));
+    assert.equal(zero.predictedNa, null);
+    assert.deepEqual(zero.blockers, ['最近實測尿量為 0，視同無尿，不適用此預測模型']);
+});
+
+test('short urine collection windows warn about extrapolation error', () => {
+    const result = model.predictPlasmaSodium(measuredInput({ urineMeasuredMl: 200, urineMeasuredHours: 4 }));
+    assert.ok(result.warnings.some((message) => message.includes('短於 6 小時')));
+});
+
+test('alert urine rates reproduce +6 and +8 mmol/L when fed back into the model', () => {
+    const input = measuredInput({ urineSodium: 30, urinePotassium: 20, otherSodiumMeq: 120 });
+    const result = model.predictPlasmaSodium(input);
+    const { naRisesWithUrine, thresholds, rows } = result.urineSensitivity;
+
+    assert.equal(naRisesWithUrine, true);
+    for (const threshold of thresholds) {
+        assert.ok(threshold.rateMlH > 0);
+        const check = model.predictPlasmaSodium(measuredInput({
+            ...input, urineMeasuredMl: threshold.volume24Ml, urineMeasuredHours: 24
+        }));
+        assert.equal(round(check.deltaNa, 6), threshold.deltaNa);
+    }
+    assert.equal(rows.find((row) => row.multiplier === 1).predictedNa, result.predictedNa);
+    assert.ok(rows[4].predictedNa > rows[0].predictedNa);
+});
+
+test('concentrated urine lowers sodium as urine volume rises', () => {
+    const result = model.predictPlasmaSodium(measuredInput({ urineSodium: 180, urinePotassium: 60 }));
+    const { naRisesWithUrine, rows } = result.urineSensitivity;
+
+    assert.equal(naRisesWithUrine, false);
+    assert.ok(rows[4].predictedNa < rows[0].predictedNa);
+});

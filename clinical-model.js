@@ -60,6 +60,21 @@
         return value === null || value === undefined || value === '';
     }
 
+    function hasMeasuredUrine(input) {
+        return !isMissing(input.urineMeasuredMl) || !isMissing(input.urineMeasuredHours);
+    }
+
+    // 以最近實測尿量／收集時數換算尿速，外推為 24 小時中心情境；未提供實測值時沿用 urineVolumeMl。
+    function resolveUrine(input) {
+        if (!hasMeasuredUrine(input)) return input;
+        const measured = Number(input.urineMeasuredMl);
+        const hours = Number(input.urineMeasuredHours);
+        const urineVolumeMl = Number.isFinite(measured) && Number.isFinite(hours) && hours > 0
+            ? measured / hours * 24
+            : null;
+        return { ...input, urineVolumeMl };
+    }
+
     function parseLocalDateTime(value) {
         if (typeof value !== 'string') return null;
         const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
@@ -78,7 +93,9 @@
         return (now.getTime() - sample.getTime()) / 3600000;
     }
 
-    function validatePredictionInput(input) {
+    function validatePredictionInput(rawInput) {
+        const measuredMode = hasMeasuredUrine(rawInput);
+        const input = resolveUrine(rawInput);
         const blockers = [];
         const warnings = [];
         const requiredFields = [
@@ -89,7 +106,9 @@
             ['baselineNa', '請輸入最近血鈉'],
             ['baselineSampleLocal', '請輸入最近血鈉採血時間'],
             ['formulaFreeWaterMl', '請輸入配方自由水量'],
-            ['urineVolumeMl', '請輸入預估未來 24 小時尿量'],
+            ...(measuredMode
+                ? [['urineMeasuredMl', '請輸入最近實測尿量'], ['urineMeasuredHours', '請輸入尿量收集時數']]
+                : [['urineVolumeMl', '請輸入最近實測尿量與收集時數']]),
             ['urineSodium', '請輸入尿鈉濃度'],
             ['urinePotassium', '請輸入尿鉀濃度'],
             ['urineSampleLocal', '請輸入尿液採樣時間']
@@ -100,9 +119,10 @@
         }
         const positiveFields = [
             ['age', '年齡'], ['heightCm', '身高'], ['weightKg', '目前體重'], ['baselineNa', '最近血鈉'],
-            ['urineVolumeMl', '預估未來 24 小時尿量'], ['dryWeightKg', '乾體重'], ['serumPotassium', '血鉀']
+            ['urineMeasuredHours', '尿量收集時數'], ['dryWeightKg', '乾體重'], ['serumPotassium', '血鉀']
         ];
         const nonnegativeFields = [
+            ['urineMeasuredMl', '最近實測尿量'],
             ['formulaFreeWaterMl', '配方自由水量'], ['urineSodium', '尿鈉'], ['urinePotassium', '尿鉀'],
             ['calories', '管灌總熱量'], ['formulaSodiumMgPer1000Kcal', '配方鈉含量'],
             ['formulaPotassiumMgPer1000Kcal', '配方鉀含量'], ['extraSaltGrams', '額外食鹽量'],
@@ -130,8 +150,10 @@
         if (input.peritonealDialysis) blockers.push('腹膜透析病人不適用此預測模型');
         if (input.crrt) blockers.push('CRRT 病人不適用此預測模型');
         if (input.anuria) blockers.push('無尿病人不適用此預測模型');
-        if (!isMissing(input.urineVolumeMl) && Number(input.urineVolumeMl) <= 0) {
-            blockers.push('預估未來 24 小時尿量必須大於 0 mL/24 h');
+        if (measuredMode && !isMissing(rawInput.urineMeasuredMl) && Number(rawInput.urineMeasuredMl) === 0) {
+            blockers.push('最近實測尿量為 0，視同無尿，不適用此預測模型');
+        } else if (!measuredMode && !isMissing(input.urineVolumeMl) && !(Number(input.urineVolumeMl) > 0)) {
+            blockers.push('24 小時尿量必須大於 0 mL');
         }
         if (!isMissing(input.sex) && !['male', 'female'].includes(input.sex)) {
             blockers.push('計算用生理性別必須為男性或女性方程');
@@ -154,10 +176,12 @@
 
         const commonRanges = [
             ['age', '年齡', 18, 120], ['heightCm', '身高', 100, 230], ['weightKg', '目前體重', 20, 300],
-            ['baselineNa', '最近血鈉', 90, 190], ['urineVolumeMl', '預估未來 24 小時尿量', 1, 10000],
+            ['baselineNa', '最近血鈉', 90, 190], ['urineVolumeMl', '外推 24 小時尿量', 1, 10000],
+            ['urineMeasuredHours', '尿量收集時數', 1, 48],
             ['urineSodium', '尿鈉', 0, 300], ['urinePotassium', '尿鉀', 0, 300]
         ];
         const unusualLabels = commonRanges
+            .filter(([field]) => !(field === 'urineVolumeMl' && Number(input[field]) <= 0))
             .filter(([field, , min, max]) => !isMissing(input[field]) && Number.isFinite(Number(input[field]))
                 && (Number(input[field]) < min || Number(input[field]) > max))
             .map(([, label]) => label);
@@ -183,6 +207,9 @@
         const urineSampleAgeHours = sampleAgeHours(input.urineSampleLocal, input.nowLocal);
         if (urineSampleAgeHours !== null && urineSampleAgeHours > 24) warnings.push('最近尿液檢體採樣時間已超過 24 小時，可能無法代表未來尿液組成');
         if (urineSampleAgeHours !== null && urineSampleAgeHours < 0) warnings.push('尿液採樣時間晚於目前時間');
+        if (measuredMode && Number(rawInput.urineMeasuredHours) > 0 && Number(rawInput.urineMeasuredHours) < 6) {
+            warnings.push('尿量收集時段短於 6 小時，外推為 24 小時的誤差較大');
+        }
         if (input.aki) warnings.push('AKI 可能使未來尿量與尿電解質快速改變');
         if (input.oliguria) warnings.push('少尿會降低 24 小時預測可靠度');
         if (input.unstableOutput) warnings.push('尿量或輸出不穩定，情境範圍已放寬');
@@ -264,13 +291,13 @@
         const intake = calculateIntake(input);
         const tbw0 = watsonTBW(input);
         const baselineNa = finiteNumber(input.baselineNa, '基準血鈉');
-        const urineVolumeL = finiteNumber(input.urineVolumeMl, '預估未來 24 小時尿量') / 1000;
+        const urineVolumeL = finiteNumber(input.urineVolumeMl, '外推 24 小時尿量') / 1000;
         const urineNaLoss = urineVolumeL * finiteNumber(input.urineSodium, '尿鈉');
         const urineKLoss = urineVolumeL * finiteNumber(input.urinePotassium, '尿鉀');
         const netCationMeq = intake.sodiumInMeq + intake.potassiumInMeq
             - urineNaLoss - urineKLoss
             - optionalNumber(input.otherNaLossMeq) - optionalNumber(input.otherKLossMeq);
-        const waterOutMl = finiteNumber(input.urineVolumeMl, '預估未來 24 小時尿量')
+        const waterOutMl = finiteNumber(input.urineVolumeMl, '外推 24 小時尿量')
             + optionalNumber(input.otherOutputMl) + optionalNumber(input.insensibleLossMl);
         const netWaterL = (intake.waterInMl - waterOutMl) / 1000;
         const tbw24 = tbw0 + netWaterL;
@@ -279,6 +306,8 @@
 
         return {
             ...intake,
+            cationPool0,
+            urineVolumeMl: urineVolumeL * 1000,
             predictedNa,
             deltaNa: predictedNa - baselineNa,
             tbw0,
@@ -325,6 +354,51 @@
         };
     }
 
+    const URINE_RATE_MULTIPLIERS = [0.5, 0.75, 1, 1.5, 2];
+    const URINE_ALERT_DELTAS = [6, 8];
+    const MAX_URINE_ML_24H = 20000;
+
+    // 其他條件固定時，PNa24 只隨 24 小時尿量 V 變化：
+    // PNa24(V) = 1.11 × (A − B·V) ÷ (C − V) − 25.6，A＝起始池＋非尿淨陽離子，B＝尿 Na＋K，C＝TBW0＋非尿淨水。
+    // 令 PNa24 = 基準 + Δ 可解出 V = (A − kC) ÷ (B − k)，k = (基準 + Δ + 25.6) ÷ 1.11。
+    function urineSensitivity(input, result) {
+        const urineVolumeL = result.urineVolumeMl / 1000;
+        const B = Number(input.urineSodium) + Number(input.urinePotassium);
+        const A = result.cationPool0 + result.netCationMeq + urineVolumeL * B;
+        const C = result.tbw24 + urineVolumeL;
+        const baselineNa = Number(input.baselineNa);
+        const currentRateMlH = result.urineVolumeMl / 24;
+
+        const rows = URINE_RATE_MULTIPLIERS.map((multiplier) => {
+            const volumeL = urineVolumeL * multiplier;
+            const tbw24 = C - volumeL;
+            const predictedNa = tbw24 > 0 ? 1.11 * (A - B * volumeL) / tbw24 - 25.6 : null;
+            return {
+                multiplier,
+                rateMlH: currentRateMlH * multiplier,
+                volume24Ml: volumeL * 1000,
+                predictedNa,
+                deltaNa: predictedNa === null ? null : predictedNa - baselineNa
+            };
+        });
+
+        const thresholds = URINE_ALERT_DELTAS.map((delta) => {
+            const k = (baselineNa + delta + 25.6) / 1.11;
+            const volumeL = Math.abs(B - k) < 1e-9 ? NaN : (A - k * C) / (B - k);
+            const valid = Number.isFinite(volumeL) && volumeL > 0 && volumeL < C
+                && volumeL * 1000 <= MAX_URINE_ML_24H;
+            return {
+                deltaNa: delta,
+                volume24Ml: valid ? volumeL * 1000 : null,
+                rateMlH: valid ? volumeL * 1000 / 24 : null
+            };
+        });
+
+        // dPNa/dV 的正負號等於 A − B·C：尿液 Na＋K 低於體液等效濃度時，尿越多血鈉越高。
+        const naRisesWithUrine = A - B * C > 0;
+        return { currentRateMlH, urineCationMmolL: B, naRisesWithUrine, rows, thresholds };
+    }
+
     function buildSafetyFlags(input, result) {
         const flags = [];
         const correctionLevel = correctionSafetyLevel(result.deltaNa);
@@ -356,8 +430,9 @@
         return validation.warnings.length <= 2 ? 'medium' : 'low';
     }
 
-    function predictPlasmaSodium(input) {
-        const validation = validatePredictionInput(input);
+    function predictPlasmaSodium(rawInput) {
+        const validation = validatePredictionInput(rawInput);
+        const input = resolveUrine(rawInput);
         const intake = calculateIntake(input);
         if (validation.blockers.length > 0) {
             return {
@@ -372,6 +447,7 @@
                 netWaterL: null,
                 urineNaLoss: null,
                 urineKLoss: null,
+                urineSensitivity: null,
                 completeness: 'low',
                 blockers: validation.blockers,
                 warnings: validation.warnings,
@@ -388,6 +464,7 @@
                 deltaNa: null,
                 rangeLow: null,
                 rangeHigh: null,
+                urineSensitivity: null,
                 completeness: 'low',
                 blockers: ['24 小時後總體水估算不具生理合理性'],
                 warnings: validation.warnings,
@@ -403,10 +480,12 @@
             ...result,
             rangeLow: range.low,
             rangeHigh: range.high,
+            urineSensitivity: urineSensitivity(input, result),
             blockers: [],
             warnings: validation.warnings,
             assumptions: [
-                '預估未來 24 小時尿量乘以最近尿鈉與尿鉀，作為未來排出量的代理',
+                '以最近實測尿速外推 24 小時尿量，並以最近尿鈉與尿鉀作為未來平均尿液組成的代理',
+                '尿量敏感度表與警戒尿速只改變尿量，其他輸入與輸出維持不變',
                 `尿量、尿鈉與尿鉀以 ±${range.uncertaintyPercent}% 建立敏感度情境`,
                 '情境範圍不是統計信賴區間',
                 '需以實際血鈉追蹤驗證'

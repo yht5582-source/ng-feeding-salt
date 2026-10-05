@@ -73,11 +73,12 @@
                 </details>
 
                 <details id="output-section" class="form-section" open>
-                    <summary><span class="section-number">3</span><span>未來 24 小時輸出與最近尿液資料</span></summary>
+                    <summary><span class="section-number">3</span><span>最近實測尿量、尿液檢驗與其他輸出</span></summary>
                     <fieldset>
-                        <legend class="visually-hidden">未來 24 小時輸出與最近尿液資料</legend>
+                        <legend class="visually-hidden">最近實測尿量、尿液檢驗與其他輸出</legend>
                         <div class="field-grid">
-                            <div class="field emphasized-field"><label for="urine-volume">預估未來 24 小時尿量 <span class="required">必填</span></label><div class="input-unit"><input id="urine-volume" type="number" inputmode="decimal" min="1" step="10"><span>mL/24 h</span></div></div>
+                            <div class="field emphasized-field"><label for="urine-measured-ml">最近實測尿量 <span class="required">必填</span></label><div class="input-unit"><input id="urine-measured-ml" type="number" inputmode="decimal" min="0" step="10"><span>mL</span></div><small>依 I/O 紀錄填入已收集的尿量，例如過去 8 小時或 24 小時。</small></div>
+                            <div class="field emphasized-field"><label for="urine-measured-hours">收集時數 <span class="required">必填</span></label><div class="input-unit"><input id="urine-measured-hours" type="number" inputmode="decimal" min="1" max="48" step="1" value="24"><span>小時</span></div><small id="urine-rate-note">輸入尿量後顯示目前尿速與外推 24 小時尿量。</small></div>
                             <div class="field emphasized-field"><label for="urine-sodium">最近一次尿鈉 <span class="required">必填</span></label><div class="input-unit"><input id="urine-sodium" type="number" inputmode="decimal" min="0" step="0.1"><span>mmol/L</span></div></div>
                             <div class="field emphasized-field"><label for="urine-potassium">最近一次尿鉀 <span class="required">必填</span></label><div class="input-unit"><input id="urine-potassium" type="number" inputmode="decimal" min="0" step="0.1"><span>mmol/L</span></div></div>
                             <div class="field emphasized-field"><label for="urine-sample-local">尿液採樣日期時間 <span class="required">必填</span></label><input id="urine-sample-local" type="datetime-local"></div>
@@ -85,7 +86,7 @@
                             <div class="field"><label for="other-na-loss">其他鈉流失</label><div class="input-unit"><input id="other-na-loss" type="number" inputmode="decimal" min="0" step="0.1"><span>mEq/day</span></div></div>
                             <div class="field"><label for="other-k-loss">其他鉀流失</label><div class="input-unit"><input id="other-k-loss" type="number" inputmode="decimal" min="0" step="0.1"><span>mEq/day</span></div></div>
                         </div>
-                        <small>尿鈉與尿鉀請填最近一次實測值；模型假設這組數值可代理未來 24 小時的平均尿液組成。若近期調整利尿劑、補液或 desmopressin，預估可信度會降低且情境範圍會放寬。</small>
+                        <small>不需預測未來尿量：模型以最近實測尿速外推 24 小時作為中心情境，並在結果區列出尿速改變時的血鈉變化與警戒尿速。尿鈉與尿鉀請填最近一次實測值；模型假設這組數值可代理未來 24 小時的平均尿液組成。若近期調整利尿劑、補液或 desmopressin，預估可信度會降低且情境範圍會放寬。</small>
                         <label class="check standalone-check"><input id="other-loss-electrolytes-known" type="checkbox">額外液體流失的鈉、鉀已量化並填入</label>
                         <h3 class="subsection-title">不可見水分流失</h3>
                         <div class="field-grid three-up">
@@ -102,10 +103,11 @@
                 <div class="result-header"><div><span class="section-number">4</span><h2>24 小時血漿鈉情境預估</h2></div><span id="data-completeness" class="completeness low">資料完整度：低</span></div>
                 <section class="prediction-primary" aria-labelledby="prediction-title"><h3 id="prediction-title">調整後處方</h3><div class="prediction-value"><strong id="predicted-na">—</strong><span>mmol/L</span></div><div class="prediction-meta"><span>情境範圍 <strong id="predicted-range">—</strong></span><span>24 h 變化 <strong id="delta-na">—</strong></span></div><p id="corrected-na-reference" class="corrected-reference" hidden></p></section>
                 <div id="prediction-messages" class="message-list" aria-label="適用性與安全訊息"></div>
+                <section class="urine-sensitivity" aria-labelledby="urine-sensitivity-title"><h3 id="urine-sensitivity-title">尿量敏感度與監測警戒</h3><p id="urine-alert" class="urine-alert">完成必要資料後顯示警戒尿速。</p><table id="urine-sensitivity-table" hidden><thead><tr><th scope="col">尿速</th><th scope="col">24 h 尿量</th><th scope="col">預估血鈉</th><th scope="col">變化</th></tr></thead><tbody id="urine-sensitivity-body"></tbody></table><small>只改變尿量，其他輸入與輸出維持不變；尿液 Na＋K 組成沿用最近實測值。</small></section>
                 <section class="intake-summary" aria-labelledby="intake-summary-title"><h3 id="intake-summary-title">24 小時鈉攝取</h3><dl><div><dt>配方鈉</dt><dd id="formula-sodium-mg">0 mg</dd></div><div><dt>食鹽鈉</dt><dd><span id="salt-sodium-mg">0 mg</span> · <span id="salt-sodium-meq">0 mEq</span></dd></div><div class="total-row"><dt>總鈉攝取</dt><dd><span id="total-sodium-mg">0 mg</span> · <span id="total-sodium-meq">0 mEq</span></dd></div></dl></section>
                 <section class="balance-summary" aria-labelledby="balance-summary-title"><h3 id="balance-summary-title">模型平衡摘要</h3><dl><div><dt>估算起始 TBW</dt><dd id="tbw-result">—</dd></div><div><dt>淨鈉＋鉀平衡</dt><dd id="net-cation-result">—</dd></div><div><dt>淨水分平衡</dt><dd id="net-water-result">—</dd></div></dl></section>
                 <details class="assumption-details"><summary>公式、假設與限制</summary><ul id="assumption-list"><li>完成必要資料後顯示計算假設。</li></ul><p>Edelman 情境式：PNa₍₂₄₎ = 1.11 × [(起始等效陽離子池 + 淨 Na + K) ÷ TBW₍₂₄₎] − 25.6。</p><p>結果是敏感度情境，不是統計信賴區間，也未經前瞻性臨床驗證。</p></details>
-                <footer class="result-footer"><p>需以實際血鈉追蹤驗證；尿量與尿電解質變化可使預估顯著偏離。</p><time id="calculation-time"></time></footer>
+                <footer class="result-footer"><p>需以實際血鈉追蹤驗證；尿量與尿電解質變化可使預估顯著偏離。若每小時尿量達警戒尿速，應提早複驗血鈉。</p><time id="calculation-time"></time></footer>
             </aside>
         </div>
     </main>
