@@ -40,13 +40,14 @@
     }
 
     function scenarioRow(item, scenario, index) {
-        const result = model.predictPlasmaSodium(caseInput(item, scenario.patch));
+        const input = caseInput(item, scenario.patch);
+        const result = model.predictPlasmaSodium(input);
         const load = `<button type="button" class="link-button" data-load-case="${item.id}" data-load-scenario="${index}">載入</button>`;
         if (result.predictedNa === null) {
             return `<tr class="blocked-row"><th scope="row">${scenario.label}</th><td colspan="3">工具停止：${result.blockers[0]}</td><td>${load}</td></tr>`;
         }
-        const level = model.correctionSafetyLevel(result.deltaNa);
-        return `<tr class="${level === 'normal' ? '' : `${level}-delta`}"><th scope="row">${scenario.label}</th><td>${result.predictedNa.toFixed(1)}</td><td class="delta-cell">${signed(result.deltaNa)}</td><td>${result.rangeLow.toFixed(1)}–${result.rangeHigh.toFixed(1)}</td><td>${load}</td></tr>`;
+        const flag = model.sodiumChangeFlag(input.baselineNa, result.deltaNa);
+        return `<tr class="${flag ? `${flag.level}-delta` : ''}"><th scope="row">${scenario.label}</th><td>${result.predictedNa.toFixed(1)}</td><td class="delta-cell">${signed(result.deltaNa)}${flag ? `<small>${flag.short}</small>` : ''}</td><td>${result.rangeLow.toFixed(1)}–${result.rangeHigh.toFixed(1)}</td><td>${load}</td></tr>`;
     }
 
     function renderCases() {

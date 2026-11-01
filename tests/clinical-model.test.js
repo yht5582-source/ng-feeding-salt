@@ -351,3 +351,33 @@ test('concentrated urine lowers sodium as urine volume rises', () => {
     assert.equal(naRisesWithUrine, false);
     assert.ok(rows[4].predictedNa < rows[0].predictedNa);
 });
+
+test('sodium change flags are routed by baseline sodium', () => {
+    const code = (baseline, delta) => {
+        const flag = model.sodiumChangeFlag(baseline, delta);
+        return flag ? flag.code : null;
+    };
+    assert.equal(code(124, 6), null);
+    assert.equal(code(124, 6.1), 'correction-caution');
+    assert.equal(code(134.9, 8.1), 'correction-danger');
+    assert.equal(code(135, 6.1), 'normonatremia-rise-caution');
+    assert.equal(code(144, 8.1), 'normonatremia-rise-danger');
+    assert.equal(code(145, 6.1), 'hypernatremia-rise-caution');
+    assert.equal(code(152, 12.4), 'hypernatremia-rise-danger');
+    assert.equal(code(152, -10), null);
+    assert.equal(code(152, -10.1), 'hypernatremia-fall-caution');
+    assert.equal(code(152, -12), 'hypernatremia-fall-caution');
+    assert.equal(code(152, -12.1), 'hypernatremia-fall-danger');
+    assert.equal(code(124, -12.5), null);
+    assert.equal(code(140, -12.5), null);
+    assert.ok(model.sodiumChangeFlag(124, 8.1).message.includes('過度矯正'));
+    for (const [baseline, delta] of [[140, 8.1], [152, 8.1], [152, -12.1]]) {
+        assert.ok(!model.sodiumChangeFlag(baseline, delta).message.includes('過度矯正'));
+    }
+});
+
+test('urine sensitivity rows carry the routed level for a falling hypernatremia', () => {
+    const result = model.predictPlasmaSodium(completeInput({ baselineNa: 152, flushWaterMl: 6000 }));
+    assert.ok(result.urineSensitivity.rows.every((row) => ['normal', 'caution', 'danger'].includes(row.level)));
+    assert.ok(result.urineSensitivity.rows.some((row) => row.deltaNa < -12 && row.level === 'danger'));
+});

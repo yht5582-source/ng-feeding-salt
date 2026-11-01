@@ -167,8 +167,8 @@
                 td.textContent = value;
                 tr.append(td);
             });
-            if (row.deltaNa !== null && row.deltaNa > 8) tr.classList.add('danger-row');
-            else if (row.deltaNa !== null && row.deltaNa > 6) tr.classList.add('caution-row');
+            if (row.level === 'danger') tr.classList.add('danger-row');
+            else if (row.level === 'caution') tr.classList.add('caution-row');
             elements.urineTableBody.append(tr);
         });
         elements.urineTable.hidden = false;

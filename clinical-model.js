@@ -373,12 +373,15 @@
             const volumeL = urineVolumeL * multiplier;
             const tbw24 = C - volumeL;
             const predictedNa = tbw24 > 0 ? 1.11 * (A - B * volumeL) / tbw24 - 25.6 : null;
+            const deltaNa = predictedNa === null ? null : predictedNa - baselineNa;
+            const flag = deltaNa === null ? null : sodiumChangeFlag(baselineNa, deltaNa);
             return {
                 multiplier,
                 rateMlH: currentRateMlH * multiplier,
                 volume24Ml: volumeL * 1000,
                 predictedNa,
-                deltaNa: predictedNa === null ? null : predictedNa - baselineNa
+                deltaNa,
+                level: flag ? flag.level : 'normal'
             };
         });
 
@@ -399,15 +402,41 @@
         return { currentRateMlH, urineCationMmolL: B, naRisesWithUrine, rows, thresholds };
     }
 
+    // 同樣的變化量依起始血鈉有不同意義：低血鈉上升才是矯正，高血鈉上升是惡化。
+    // 高血鈉下降的 10／12 來自 SfE 2018（已知 AVP-D）與 AAFP 2023、Yun 2023；上升的 6／8 只是沿用低血鈉門檻。
+    function sodiumChangeFlag(baselineNa, deltaNa) {
+        const baseline = finiteNumber(baselineNa, '基準血鈉');
+        const delta = finiteNumber(deltaNa, '血鈉變化量');
+        if (baseline >= 145 && delta < -10) {
+            return delta < -12
+                ? { code: 'hypernatremia-fall-danger', level: 'danger', short: '下降過快', message: '高血鈉預估下降超過 12 mmol/L/24 h，超過現有來源的上限，下降可能過快' }
+                : { code: 'hypernatremia-fall-caution', level: 'caution', short: '達部分上限', message: '高血鈉預估下降超過 10 mmol/L/24 h，已達部分來源的上限（SfE 10；AAFP、Yun 12），請考慮放慢' };
+        }
+        const level = correctionSafetyLevel(delta);
+        if (level === 'normal') return null;
+        const limit = level === 'danger' ? 8 : 6;
+        const check = '請檢視自由水與尿液流失';
+        if (baseline >= 145) {
+            return {
+                code: `hypernatremia-rise-${level}`, level, short: '惡化',
+                message: `${level === 'danger' ? '高血鈉預估明顯惡化' : '高血鈉預估惡化'}：24 小時再上升超過 ${limit} mmol/L；${check}`
+            };
+        }
+        if (baseline >= 135) {
+            return {
+                code: `normonatremia-rise-${level}`, level, short: '可能高血鈉',
+                message: `起始血鈉正常，預估 24 小時上升超過 ${limit} mmol/L，可能進展為高血鈉；${check}`
+            };
+        }
+        return level === 'danger'
+            ? { code: 'correction-danger', level, short: '過度矯正', message: '預估 24 小時血鈉上升超過 8 mmol/L，可能過度矯正' }
+            : { code: 'correction-caution', level, short: '偏快', message: '預估 24 小時血鈉上升超過 6 mmol/L' };
+    }
+
     function buildSafetyFlags(input, result) {
         const flags = [];
-        const correctionLevel = correctionSafetyLevel(result.deltaNa);
-        if (correctionLevel === 'caution') {
-            flags.push({ code: 'correction-caution', level: 'caution', message: '預估 24 小時血鈉上升超過 6 mmol/L' });
-        }
-        if (correctionLevel === 'danger') {
-            flags.push({ code: 'correction-danger', level: 'danger', message: '預估 24 小時血鈉上升超過 8 mmol/L，可能過度矯正' });
-        }
+        const changeFlag = sodiumChangeFlag(input.baselineNa, result.deltaNa);
+        if (changeFlag) flags.push(changeFlag);
 
         const odsReasons = [];
         if (Number(input.baselineNa) <= 105) odsReasons.push('起始 Na ≤105');
@@ -505,6 +534,7 @@
         calculateIntake,
         validatePredictionInput,
         correctionSafetyLevel,
+        sodiumChangeFlag,
         correctedSodiumRange,
         predictPlasmaSodium
     });

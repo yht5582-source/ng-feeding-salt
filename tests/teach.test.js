@@ -65,8 +65,9 @@ test('teaching claims in the case text hold in the engine', () => {
     assert.equal(round(run(aq, { otherPotassiumMeq: 60 }).deltaNa - run(aq).deltaNa), 2.7);
 
     const hyper = caseById('hypernatremia');
-    assert.ok(run(hyper).safetyFlags.some((flag) => flag.code === 'correction-danger'));
-    assert.equal(run(hyper, { flushWaterMl: 5200 }).safetyFlags.length, 0);
+    assert.ok(run(hyper).safetyFlags.some((flag) => flag.code === 'hypernatremia-rise-danger'));
+    assert.ok(!run(hyper).safetyFlags.some((flag) => flag.message.includes('過度矯正')));
+    assert.ok(run(hyper, { flushWaterMl: 5200 }).safetyFlags.some((flag) => flag.code === 'hypernatremia-fall-danger'));
 
     const glucose = caseById('glucose');
     assert.deepEqual(run(glucose).correctedNaRange, { low: 132.1, high: 135.1 });

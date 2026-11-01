@@ -26,6 +26,7 @@
 .scenario-table thead th:first-child { color: var(--muted); }
 .caution-delta .delta-cell { color: var(--caution); font-weight: 750; }
 .danger-delta .delta-cell { color: var(--danger); font-weight: 750; }
+.delta-cell small { display: block; font-size: .72rem; font-weight: 700; }
 .blocked-row td { color: var(--danger); text-align: left; }
 .blocked-row td:last-child { text-align: right; }
 .link-button { min-height: 32px; padding: 3px 9px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent-strong); cursor: pointer; font-size: .8rem; white-space: nowrap; }

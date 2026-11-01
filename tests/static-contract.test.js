@@ -42,8 +42,8 @@ test('page loads the shared stylesheet and clinical scripts in order', () => {
     const html = readFileSync(join(root, 'index.html'), 'utf8');
 
     assert.match(html, /<link rel="stylesheet" href="styles\.css">/);
-    assert.match(html, /<script src="clinical-model\.js" defer><\/script>/);
-    assert.match(html, /<script src="app\.js" defer><\/script>/);
+    assert.match(html, /<script src="clinical-model\.js\?v=[\d.]+" defer><\/script>/);
+    assert.match(html, /<script src="app\.js\?v=[\d.]+" defer><\/script>/);
     assert.ok(html.indexOf('clinical-model.js') < html.indexOf('app.js'));
 });
 
