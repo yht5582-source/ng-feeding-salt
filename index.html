@@ -6,8 +6,11 @@
     <meta name="description" content="成人非透析住院病人的管灌鈉量與 24 小時血漿鈉情境預估工具。">
     <title>管灌加鹽與 24 小時血漿鈉預估</title>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="teach.css?v=1.0">
     <script src="clinical-model.js" defer></script>
     <script src="app.js" defer></script>
+    <script src="teach-content.js?v=1.0" defer></script>
+    <script src="teach.js?v=1.0" defer></script>
 </head>
 <body>
     <main class="app-shell">
@@ -19,7 +22,17 @@
             <button class="print-button" id="print-button" type="button">列印摘要</button>
         </header>
 
+        <nav class="view-tabs" aria-label="頁面分頁">
+            <button type="button" id="tab-tool" class="active" data-view="tool" aria-current="page">計算工具</button>
+            <button type="button" id="tab-cases" data-view="cases" aria-current="false">示範病例 6</button>
+            <button type="button" id="tab-quiz" data-view="quiz" aria-current="false">考題 20</button>
+            <button type="button" id="tab-map" data-view="map" aria-current="false">心智圖</button>
+        </nav>
+
+        <section id="view-tool">
         <div class="scope-note" role="note">本工具只提供情境估算，不會推薦加鹽劑量；實際處置仍需依症狀、體液狀態與連續血鈉追蹤。</div>
+
+        <div id="demo-banner" class="demo-banner" role="status" hidden><span id="demo-banner-text"></span><button type="button" id="demo-clear">清除示範資料</button></div>
 
         <div class="workspace">
             <form id="sodium-form" class="clinical-form" novalidate>
@@ -110,6 +123,31 @@
                 <footer class="result-footer"><p>需以實際血鈉追蹤驗證；尿量與尿電解質變化可使預估顯著偏離。若每小時尿量達警戒尿速，應提早複驗血鈉。</p><time id="calculation-time"></time></footer>
             </aside>
         </div>
+        </section>
+
+        <section id="view-cases" hidden>
+            <h2 class="view-title">示範病例</h2>
+            <p class="view-intro">六位都是虛構病人，配方數值僅供示範，實際請看產品標示。表中數字由計算工具即時算出；情境是在比較方向，不是建議劑量。按「載入」可把該情境帶進計算工具繼續調整。</p>
+            <div id="case-list"></div>
+            <div class="source-list-box"><h3>參考文獻</h3><ol id="source-list" class="source-list"></ol></div>
+        </section>
+
+        <section id="view-quiz" hidden>
+            <h2 class="view-title">考題</h2>
+            <p class="view-intro">基礎 10 題、高階 10 題。高階題包含多步驟計算、互相矛盾的資料與模型的盲點。作答後立即顯示解析，重新整理頁面就會清空。</p>
+            <div class="quiz-bar">
+                <div id="quiz-filter" class="quiz-filter" role="group" aria-label="題目篩選"><button type="button" data-filter="全部">全部</button><button type="button" data-filter="基礎">基礎</button><button type="button" data-filter="高階">高階</button></div>
+                <div class="quiz-score-wrap"><span id="quiz-score" aria-live="polite"></span><button type="button" id="quiz-reset">重新作答</button></div>
+            </div>
+            <div id="quiz-list"></div>
+        </section>
+
+        <section id="view-map" hidden>
+            <h2 class="view-title">心智圖</h2>
+            <p class="view-intro">從「能不能用」到「追蹤」的總覽。點分支標題可收合。內容與示範病例、考題同一套依據，僅作教學摘要。</p>
+            <div class="map-actions"><button type="button" data-map-all="open">全部展開</button><button type="button" data-map-all="close">全部收合</button></div>
+            <div id="map-body" class="map-body"></div>
+        </section>
     </main>
 </body>
 </html>

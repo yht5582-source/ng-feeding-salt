@@ -16,6 +16,7 @@
 - 對透析、CRRT、無尿、未成年及必要資料缺漏停止顯示中心值。
 - 標示 AKI、輸出不穩、高血糖、ODS 高風險與可能過度矯正等情境。
 - 支援手機、桌面與列印摘要。
+- 教學分頁：示範病例 6（虛構，數字由模型即時計算，可載入計算工具）、考題 20（基礎 10、高階 10）、心智圖。內容在 `teach-content.js`，改動時 `tests/teach.test.js` 會核對數字。
 
 工具不會依目標血鈉反推或推薦食鹽、濃鹽水、自由水或 desmopressin 劑量。
 
@@ -122,8 +123,8 @@ node --check app.js
 
 1. Edelman IS, Leibman J, O'Meara MP, Birkenfeld LW. [Interrelations Between Serum Sodium Concentration, Serum Osmolarity and Total Exchangeable Sodium, Total Exchangeable Potassium and Total Body Water](https://pmc.ncbi.nlm.nih.gov/articles/PMC1062793/). J Clin Invest. 1958.
 2. Watson PE, Watson ID, Batt RD. [Total body water volumes for adult males and females estimated from simple anthropometric measurements](https://pubmed.ncbi.nlm.nih.gov/6986753/). Am J Clin Nutr. 1980.
-3. Tzamaloukas AH, et al. [Edelman Revisited: Concepts, Achievements, and Challenges](https://pmc.ncbi.nlm.nih.gov/articles/PMC8784663/). Front Med. 2022.
-4. Sterns RH. [Treatment Guidelines for Hyponatremia: Stay the Course](https://pmc.ncbi.nlm.nih.gov/articles/PMC10843202/). Kidney360. 2024.
+3. Rohrscheib M, …, Tzamaloukas AH. [Edelman Revisited: Concepts, Achievements, and Challenges](https://pmc.ncbi.nlm.nih.gov/articles/PMC8784663/). Front Med. 2022.
+4. Sterns RH, et al. [Treatment Guidelines for Hyponatremia: Stay the Course](https://pmc.ncbi.nlm.nih.gov/articles/PMC10843202/). CJASN. 2024.
 5. Spasovski G. [Hyponatraemia—treatment standard 2024](https://academic.oup.com/ndt/article/39/10/1583/7713921). Nephrol Dial Transplant. 2024; [2026 correction](https://academic.oup.com/ndt/advance-article/doi/10.1093/ndt/gfag149/8725240).
 6. Hillier TA, Abbott RD, Barrett EJ. [Hyponatremia: evaluating the correction factor for hyperglycemia](https://pubmed.ncbi.nlm.nih.gov/10225241/). Am J Med. 1999.
 
